@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Smart Waste Management - Ahmednagar</title>
+    <!-- Leaflet CSS for Maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Chart.js for Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: #eef2f3;
+            color: #1e2a3a;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: auto;
+            background: white;
+            border-radius: 28px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.1);
+            overflow: hidden;
+            padding: 20px 25px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            background: linear-gradient(135deg, #2b7a4b, #1e5631);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-bottom: 5px;
+        }
+
+        .subhead {
+            color: #2c5f2d;
+            border-left: 5px solid #2b7a4b;
+            padding-left: 15px;
+            margin-bottom: 25px;
+            font-weight: 500;
+        }
+
+        /* Grid Layout */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 25px;
+            margin-bottom: 35px;
+        }
+
+        .card {
+            background: #fefefe;
+            border-radius: 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.05);
+            padding: 20px;
+            transition: 0.2s;
+            border: 1px solid #e0e7e9;
+        }
+
+        .card-full {
+            grid-column: span 2;
+        }
+
+        .card h2 {
+            font-size: 1.6rem;
+            margin-bottom: 15px;
+            color: #1f4f2b;
+            border-bottom: 2px solid #cfe8cf;
+            display: inline-block;
+            padding-bottom: 5px;
+        }
+
+        /* Map */
+        #truckMap {
+            height: 380px;
+            border-radius: 20px;
+            z-index: 1;
+            margin-top: 10px;
+        }
+
+        /* Admin Section */
+        .admin-area {
+            background: #f8f9fc;
+            border-radius: 24px;
+            margin-top: 20px;
+            margin-bottom: 30px;
+            border: 1px solid #cddfcd;
+            overflow: hidden;
+        }
+
+        .admin-header {
+            background: #2c5f2d;
+            color: white;
+            padding: 15px 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2rem;
+        }
+
+        .admin-panel {
+            padding: 20px;
+            display: none;
+            background: white;
+        }
+
+        .admin-panel.open {
+            display: block;
+        }
+
+        input, textarea, button {
+            border-radius: 40px;
+            border: 1px solid #ccc;
+            padding: 12px 18px;
+            font-size: 1rem;
+            width: 100%;
+            margin: 8px 0;
+            transition: 0.2s;
+        }
+
+        button {
+            background: #2b7a4b;
+            color: white;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            width: auto;
+            padding: 10px 25px;
+        }
+
+        button:hover {
+            background: #1e5e3a;
+            transform: scale(0.98);
+        }
+
+        .admin-btn {
+            background: #1e3c2c;
+        }
+
+        .complaint-item, .truck-status-item {
+            background: #f1f9f1;
+            margin: 12px 0;
+            padding: 12px 15px;
+            border-radius: 30px;
+            border-left: 6px solid #2b7a4b;
+        }
+
+        .complaint-list, .truck-log {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .analytics-row {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+            margin-top: 20px;
+        }
+
+        .stats-box {
+            background: #d9f0dc;
+            padding: 15px;
+            border-radius: 28px;
+            flex: 1;
+            text-align: center;
+        }
+
+        canvas {
+            max-height: 300px;
+            width: 100%;
+        }
+
+        footer {
+            margin-top: 30px;
+            text-align: center;
+            color: #4b6b4b;
+            font-size: 0.8rem;
+        }
+
+        @media (max-width: 800px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+            .card-full {
+                grid-column: span 1;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>♻️ Smart Waste Management | Ahmednagar</h1>
+    <div class="subhead">Real-time GPS Fleet Tracking • Citizen Complaints • Cleanliness Analytics</div>
+
+    <!-- MAIN GRID : MAP + COMPLAINT FORM + STATS PREVIEW -->
+    <div class="dashboard">
+        <!-- Left: GPS Truck Map Section -->
+        <div class="card">
+            <h2>🗺️ Live GPS Truck Tracker</h2>
+            <div id="truckMap"></div>
+            <div style="margin-top: 12px; font-size: 0.85rem; background:#e9f3e9; padding: 6px 12px; border-radius: 30px;">
+                🚛 Simulated real-time positions (Ahmednagar routes) — updates every 12 sec
+            </div>
+        </div>
+
+        <!-- Right: Public Complaint Submit + Quick Cleanliness Insight -->
+        <div class="card">
+            <h2>📢 Report Garbage Issue</h2>
+            <p style="margin-bottom: 12px;">Citizens of Ahmednagar, raise complaints about waste collection. <strong>Only admins can view them.</strong></p>
+            <div id="complaintFormArea">
+                <input type="text" id="complaintName" placeholder="Your Name" value="Citizen">
+                <textarea id="complaintDesc" rows="2" placeholder="Describe issue (e.g., overflowing bin at corner, no pickup for days)"></textarea>
+                <input type="text" id="complaintLocation" placeholder="Location in Ahmednagar (e.g., Savedi, Nagar Road)">
+                <button id="submitComplaintBtn">📨 Submit Complaint</button>
+                <div id="complaintMsg" style="margin-top: 10px; color: green;"></div>
+            </div>
+            <hr style="margin: 18px 0;">
+            <div class="stats-box" style="background:#f7f2e0;">
+                <strong>📊 City Cleanliness Snapshot</strong><br>
+                <span id="cleanScoreDisplay">Overall Cleanliness Index: 74%</span><br>
+                <small>Based on recent reports & AI sensor fusion (demo mode)</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- ADMIN SECTION (Password protected) -->
+    <div class="admin-area">
+        <div class="admin-header" id="adminToggleBtn">
+            <span>🔐 ADMIN CONTROL PANEL (Restricted)</span>
+            <span>▼</span>
+        </div>
+        <div class="admin-panel" id="adminPanel">
+            <div id="adminLoginDiv">
+                <label>🔑 Enter Admin Password</label>
+                <input type="password" id="adminPasswordInput" placeholder="Password">
+                <button id="adminLoginBtn">Unlock Admin Section</button>
+                <p style="font-size: 0.7rem; margin-top: 5px;">* Use password: <strong>project123</strong></p>
+            </div>
+            <div id="adminContent" style="display: none;">
+                <h3>🛠️ Admin Dashboard – Complaints & Truck Status</h3>
+                <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+                    <div style="flex: 1;">
+                        <h4>📋 Citizen Complaints (private)</h4>
+                        <div id="adminComplaintList" class="complaint-list">No complaints submitted yet.</div>
+                    </div>
+                    <div style="flex: 1;">
+                        <h4>🚛 Truck Real-time Status Log</h4>
+                        <div id="truckStatusLog" class="truck-log">Waiting for truck location updates...</div>
+                    </div>
+                </div>
+                <button id="refreshTruckLogBtn" style="margin-top: 15px;">🔄 Refresh Truck Log</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ANALYTICS REPORTS: Cleanliness data for Ahmednagar (public view) -->
+    <div class="card card-full">
+        <h2>📈 Cleanliness Analytics & Reports | Ahmednagar City</h2>
+        <div class="analytics-row">
+            <div class="stats-box">
+                <h3>🏭 Waste Collection Efficiency</h3>
+                <canvas id="efficiencyChart" width="400" height="200"></canvas>
+            </div>
+            <div class="stats-box">
+                <h3>🗑️ Zone-wise Cleanliness Index</h3>
+                <canvas id="zoneChart" width="400" height="200"></canvas>
+            </div>
+        </div>
+        <div style="margin-top: 20px; text-align: center; background:#eef6e6; border-radius: 30px; padding: 12px;">
+            📍 <strong>Ahmednagar Smart City Initiative</strong> — Data based on real-time sensors + citizen feedback. Cleanliness targets: 85% by 2026.
+        </div>
+    </div>
+    <footer>© Smart Waste Mgmt System - Ahmednagar Municipal Corporation | GPS Tracking Simulated</footer>
+</div>
+
+<script>
+    // ---------- GLOBAL DATA ----------
+    // Complaint storage (localStorage)
+    let complaintsArray = [];
+    // Truck positions for GPS (simulated 3 trucks in Ahmednagar region)
+    let trucks = [
+        { id: 1, name: "Truck Alpha", lat: 19.0975, lng: 74.7497, status: "Moving" },   // Ahmednagar center
+        { id: 2, name: "Truck Bravo", lat: 19.0887, lng: 74.7356, status: "Collecting" },
+        { id: 3, name: "Truck Charlie", lat: 19.1160, lng: 74.7670, status: "En route" }
+    ];
+    let mapInstance = null;
+    let truckMarkers = [];
+    let positionInterval = null;
+    let truckLogEntries = [];   // store recent timestamp + location
+
+    // Helper loads complaints from localStorage
+    function loadComplaints() {
+        const stored = localStorage.getItem("swm_complaints_ahmednagar");
+        if(stored) {
+            complaintsArray = JSON.parse(stored);
+        } else {
+            // Seed demo complaints
+            complaintsArray = [
+                { id: Date.now()+1, name: "Rajesh", desc: "Garbage not collected near Hanuman Chowk for 3 days", location: "Hanuman Chowk", timestamp: new Date().toLocaleString() },
+                { id: Date.now()+2, name: "Priya", desc: "Overflowing dustbin at MG Road", location: "MG Road", timestamp: new Date().toLocaleString() }
+            ];
+            saveComplaints();
+        }
+        renderAdminComplaints(); // if admin visible
+    }
+
+    function saveComplaints() {
+        localStorage.setItem("swm_complaints_ahmednagar", JSON.stringify(complaintsArray));
+    }
+
+    function addComplaint(name, desc, location) {
+        if(!name.trim() || !desc.trim() || !location.trim()) {
+            alert("Please fill all complaint fields.");
+            return false;
+        }
+        const newComplaint = {
+            id: Date.now(),
+            name: name.trim(),
+            desc: desc.trim(),
+            location: location.trim(),
+            timestamp: new Date().toLocaleString()
+        };
+        complaintsArray.unshift(newComplaint);
+        saveComplaints();
+        renderAdminComplaints();
+        // Also update cleanliness stats dynamically (slight effect)
+        updateAnalyticsBasedOnComplaints();
+        return true;
+    }
+
+    // Admin view rendering
+    function renderAdminComplaints() {
+        const container = document.getElementById("adminComplaintList");
+        if(!container) return;
+        if(complaintsArray.length === 0) {
+            container.innerHTML = "<div class='complaint-item'>No complaints found.</div>";
+            return;
+        }
+        let html = "";
+        complaintsArray.forEach(c => {
+            html += `<div class="complaint-item">
+                        <strong>👤 ${escapeHtml(c.name)}</strong> <span style="font-size:0.75rem;">(${c.timestamp})</span><br>
+                        📍 ${escapeHtml(c.location)}<br>
+                        💬 ${escapeHtml(c.desc)}
+                     </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function updateTruckLogUI() {
+        const logDiv = document.getElementById("truckStatusLog");
+        if(!logDiv) return;
+        if(truckLogEntries.length === 0) {
+            logDiv.innerHTML = "<div>No truck movement logs yet.</div>";
+            return;
+        }
+        let logsHtml = "";
+        truckLogEntries.slice(0, 10).forEach(entry => {
+            logsHtml += `<div class="truck-status-item">
+                            🕒 ${entry.time} | ${entry.truckName} <br>
+                            📍 Lat: ${entry.lat.toFixed(5)}, Lng: ${entry.lng.toFixed(5)} | ${entry.status}
+                         </div>`;
+        });
+        logDiv.innerHTML = logsHtml;
+    }
+
+    function addTruckLog(truck, lat, lng, status) {
+        const entry = {
+            time: new Date().toLocaleTimeString(),
+            truckName: truck.name,
+            lat: lat,
+            lng: lng,
+            status: status
+        };
+        truckLogEntries.unshift(entry);
+        if(truckLogEntries.length > 20) truckLogEntries.pop();
+        updateTruckLogUI();
+    }
+
+    // GPS Map Initialization
+    function initMap() {
+        // Ahmednagar coordinates
+        const cityCenter = [19.0952, 74.7495];
+        mapInstance = L.map('truckMap').setView(cityCenter, 13);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> & CartoDB',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(mapInstance);
+        
+        // Add custom marker for city center
+        L.marker(cityCenter).addTo(mapInstance).bindPopup("Ahmednagar Smart Waste Control");
+        
+        // Create truck markers
+        trucks.forEach((truck, idx) => {
+            const marker = L.marker([truck.lat, truck.lng], { title: truck.name }).addTo(mapInstance);
+            marker.bindPopup(`<b>${truck.name}</b><br>Status: ${truck.status}`);
+            truckMarkers.push({ marker, truckId: truck.id, truckRef: truck });
+        });
+    }
+
+    // Simulate truck movement (random walk within Ahmednagar boundaries)
+    function updateTruckPositions() {
+        // Range: Ahmednagar approx lat 19.07 - 19.13, lng 74.72 - 74.79
+        trucks.forEach((truck, idx) => {
+            let deltaLat = (Math.random() - 0.5) * 0.003;
+            let deltaLng = (Math.random() - 0.5) * 0.003;
+            let newLat = truck.lat + deltaLat;
+            let newLng = truck.lng + deltaLng;
+            // clamp boundaries
+            newLat = Math.min(19.135, Math.max(19.06, newLat));
+            newLng = Math.min(74.795, Math.max(74.71, newLng));
+            truck.lat = newLat;
+            truck.lng = newLng;
+            // random status message rotation
+            const statuses = ["Collecting", "En route", "To Depot", "Emptying Bins"];
+            truck.status = statuses[Math.floor(Math.random() * statuses.length)];
+            
+            // update marker on map
+            if(truckMarkers[idx] && truckMarkers[idx].marker) {
+                truckMarkers[idx].marker.setLatLng([truck.lat, truck.lng]);
+                truckMarkers[idx].marker.bindPopup(`<b>${truck.name}</b><br>Status: ${truck.status}`);
+            }
+            // log to admin truck log (only if admin panel is accessible but we always store for log)
+            addTruckLog(truck, truck.lat, truck.lng, truck.status);
+        });
+        // update city cleanliness slightly based on random factor? not needed but mix
+        updateCleanlinessFromComplaints();
+    }
+
+    // Dynamic analytics: based on number of complaints, lower cleanliness? fun interactive
+    function updateCleanlinessFromComplaints() {
+        const complaintCount = complaintsArray.length;
+        // imaginary index between 55 - 95
+        let score = 85 - Math.min(35, Math.floor(complaintCount / 2));
+        if(score < 55) score = 55;
+        document.getElementById("cleanScoreDisplay").innerHTML = `Overall Cleanliness Index: ${score}%<br>📉 based on ${complaintCount} active complaints`;
+        // update chart dataset maybe not needed for bar charts (keep static but make them reflect vibe)
+        // but we also update demo analytics data: we can just leave predefined chart but re-render on load?
+        // For simplicity, we already initialize charts with base stats, but we can adjust zone chart if needed.
+        // We'll call updateChartsWithComplaintData optionally but charts remain
+    }
+
+    function updateAnalyticsBasedOnComplaints() {
+        updateCleanlinessFromComplaints();
+    }
+
+    // --- Charts for analytics (public) ---
+    let efficiencyChart, zoneChart;
+    function initCharts() {
+        const ctxEff = document.getElementById('efficiencyChart').getContext('2d');
+        efficiencyChart = new Chart(ctxEff, {
+            type: 'line',
+            data: {
+                labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                datasets: [{
+                    label: 'Collection Efficiency (%)',
+                    data: [78, 81, 79, 84, 82, 86],
+                    borderColor: '#2b7a4b',
+                    backgroundColor: 'rgba(43,122,75,0.1)',
+                    tension: 0.3,
+                    fill: true
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+        const ctxZone = document.getElementById('zoneChart').getContext('2d');
+        zoneChart = new Chart(ctxZone, {
+            type: 'bar',
+            data: {
+                labels: ['Sainagar', 'Tilak Road', 'Savedi', 'CIDCO', 'Maliwada'],
+                datasets: [{
+                    label: 'Cleanliness Score (%)',
+                    data: [72, 68, 79, 84, 70],
+                    backgroundColor: '#489c5b',
+                    borderRadius: 12
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: true }
+        });
+    }
+
+    function updateChartsDynamic() {
+        // for demonstration, adjust zone chart based on complaints (make slight dynamic)
+        let complaintBasedAdjust = Math.min(15, complaintsArray.length);
+        let newData = [72 - complaintBasedAdjust*0.2, 68 - complaintBasedAdjust*0.3, 79 - complaintBasedAdjust*0.1, 84 - complaintBasedAdjust*0.1, 70 - complaintBasedAdjust*0.2];
+        newData = newData.map(v => Math.min(95, Math.max(45, Math.floor(v))));
+        if(zoneChart) {
+            zoneChart.data.datasets[0].data = newData;
+            zoneChart.update();
+        }
+        if(efficiencyChart) {
+            // slightly vary last value
+            let lastVal = 86 - Math.min(8, Math.floor(complaintsArray.length/3));
+            efficiencyChart.data.datasets[0].data[5] = Math.max(70, lastVal);
+            efficiencyChart.update();
+        }
+    }
+
+    // --- Admin Authentication ---
+    let adminAuthenticated = false;
+    function checkAdminAuth() {
+        const storedAuth = sessionStorage.getItem("swm_admin_auth");
+        if(storedAuth === "true") {
+            adminAuthenticated = true;
+            showAdminContent();
+        } else {
+            adminAuthenticated = false;
+            document.getElementById("adminLoginDiv").style.display = "block";
+            document.getElementById("adminContent").style.display = "none";
+        }
+    }
+
+    function showAdminContent() {
+        document.getElementById("adminLoginDiv").style.display = "none";
+        document.getElementById("adminContent").style.display = "block";
+        renderAdminComplaints();
+        updateTruckLogUI();
+    }
+
+    function loginAdmin(password) {
+        if(password === "project123") {
+            adminAuthenticated = true;
+            sessionStorage.setItem("swm_admin_auth", "true");
+            showAdminContent();
+        } else {
+            alert("Wrong password! Access denied.");
+        }
+    }
+
+    function logoutAdminInternal() {
+        sessionStorage.removeItem("swm_admin_auth");
+        adminAuthenticated = false;
+        document.getElementById("adminLoginDiv").style.display = "block";
+        document.getElementById("adminContent").style.display = "none";
+        alert("Admin session closed.");
+    }
+
+    // UI event handlers
+    function bindEvents() {
+        const submitBtn = document.getElementById("submitComplaintBtn");
+        if(submitBtn) {
+            submitBtn.addEventListener("click", () => {
+                const name = document.getElementById("complaintName").value;
+                const desc = document.getElementById("complaintDesc").value;
+                const loc = document.getElementById("complaintLocation").value;
+                if(addComplaint(name, desc, loc)) {
+                    document.getElementById("complaintDesc").value = "";
+                    document.getElementById("complaintLocation").value = "";
+                    document.getElementById("complaintMsg").innerHTML = "✅ Complaint submitted! Admin will review.";
+                    setTimeout(() => { document.getElementById("complaintMsg").innerHTML = ""; }, 3000);
+                    updateChartsDynamic();
+                } else {
+                    document.getElementById("complaintMsg").innerHTML = "❌ Please fill all fields.";
+                }
+            });
+        }
+
+        const adminLoginBtn = document.getElementById("adminLoginBtn");
+        if(adminLoginBtn) {
+            adminLoginBtn.addEventListener("click", () => {
+                const pwd = document.getElementById("adminPasswordInput").value;
+                loginAdmin(pwd);
+            });
+        }
+
+        const refreshLogBtn = document.getElementById("refreshTruckLogBtn");
+        if(refreshLogBtn) {
+            refreshLogBtn.addEventListener("click", () => {
+                if(adminAuthenticated) {
+                    updateTruckLogUI();
+                    renderAdminComplaints();
+                } else {
+                    alert("Not authenticated as admin. Please login first.");
+                }
+            });
+        }
+
+        const adminToggle = document.getElementById("adminToggleBtn");
+        const adminPanelDiv = document.getElementById("adminPanel");
+        if(adminToggle && adminPanelDiv) {
+            adminToggle.addEventListener("click", () => {
+                adminPanelDiv.classList.toggle("open");
+                if(adminPanelDiv.classList.contains("open")) {
+                    // Refresh when opened
+                    if(adminAuthenticated) {
+                        renderAdminComplaints();
+                        updateTruckLogUI();
+                    } else {
+                        // ensure login form visible
+                        document.getElementById("adminLoginDiv").style.display = "block";
+                        document.getElementById("adminContent").style.display = "none";
+                    }
+                }
+            });
+        }
+
+        // optional log out (if double click header adds, but not mandatory) we add small logout button inside admin content
+        const logoutBtn = document.createElement("button");
+        logoutBtn.textContent = "🚪 Logout Admin";
+        logoutBtn.style.marginTop = "15px";
+        logoutBtn.style.backgroundColor = "#6c757d";
+        logoutBtn.addEventListener("click", () => logoutAdminInternal());
+        const adminContentDiv = document.getElementById("adminContent");
+        if(adminContentDiv && !document.getElementById("customLogoutBtn")) {
+            logoutBtn.id = "customLogoutBtn";
+            adminContentDiv.appendChild(logoutBtn);
+        }
+    }
+
+    function escapeHtml(str) {
+        if(!str) return "";
+        return str.replace(/[&<>]/g, function(m) {
+            if(m === '&') return '&amp;';
+            if(m === '<') return '&lt;';
+            if(m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // Start GPS simulation
+    function startGPSSimulation() {
+        if(positionInterval) clearInterval(positionInterval);
+        positionInterval = setInterval(() => {
+            updateTruckPositions();
+        }, 12000); // update every 12 seconds
+        // manual initial logs
+        trucks.forEach(truck => addTruckLog(truck, truck.lat, truck.lng, truck.status));
+    }
+
+    // initialization
+    window.addEventListener('DOMContentLoaded', () => {
+        loadComplaints();
+        initMap();
+        initCharts();
+        bindEvents();
+        startGPSSimulation();
+        checkAdminAuth();
+        updateCleanlinessFromComplaints();
+        updateChartsDynamic();
+        // update intervals for chart sync based on complaints
+        setInterval(() => {
+            updateAnalyticsBasedOnComplaints();
+            updateChartsDynamic();
+        }, 30000);
+    });
+</script>
+</body>
+</html>
